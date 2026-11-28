@@ -4,4 +4,4 @@
 set -e
 
 support/scripts/genimage.sh -c "${BR2_EXTERNAL_SHREDOS_LITE_PATH}/board/shredos-lite/genimage-efi.cfg"
-"${BR2_EXTERNAL_SHREDOS_LITE_PATH}/board/common/finalize-artifacts.sh" x86_64-efi disk.img
+sh "${BR2_EXTERNAL_SHREDOS_LITE_PATH}/board/common/finalize-artifacts.sh" x86_64-efi disk.img

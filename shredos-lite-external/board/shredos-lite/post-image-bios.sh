@@ -11,4 +11,4 @@ set -- "$BUILD_DIR"/grub2-*/build-i386-pc/grub-core/boot.img
 cp -f "$1" "$BINARIES_DIR/boot.img"
 
 support/scripts/genimage.sh -c "${BR2_EXTERNAL_SHREDOS_LITE_PATH}/board/shredos-lite/genimage-bios.cfg"
-"${BR2_EXTERNAL_SHREDOS_LITE_PATH}/board/common/finalize-artifacts.sh" x86_64-bios disk.img
+sh "${BR2_EXTERNAL_SHREDOS_LITE_PATH}/board/common/finalize-artifacts.sh" x86_64-bios disk.img

@@ -272,6 +272,17 @@ If Buildroot stops with a message saying `You must install 'cpio' on your build 
 - Debian / Ubuntu: `sudo apt install cpio`
 - Arch Linux: `sudo pacman -S cpio`
 
+### `Permission denied` / `Error 126` in a post-build or post-image script
+
+Buildroot runs the board scripts directly, so they must be executable. Uploading files through the GitHub web page, or extracting some zip files, drops the executable bit. Restore it and re-run the same `make` command:
+
+```bash
+chmod +x ../shredos-lite-external/board/*/*.sh ../shredos-lite-external/board/common/*.sh
+make O=output/x86_64-efi    # use the same O= directory as before
+```
+
+To keep the fix in Git, commit the mode change with `git add --chmod=+x <file>`.
+
 ### Custom defconfig not found
 
 Make sure the command is being run inside the Buildroot tree:
