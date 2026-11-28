@@ -4,5 +4,9 @@ config BR2_PACKAGE_NWIPE
 	select BR2_PACKAGE_NCURSES
 	select BR2_PACKAGE_PARTED
 	select BR2_PACKAGE_LIBCONFIG
+	select BR2_PACKAGE_LIBNVME
 	help
-	 nwipe secure disk eraser (v0.39)
+	  nwipe secure disk eraser (v0.43), with NVMe/SATA hardware
+	  sanitize support via libnvme.
+
+	  https://github.com/martijnvanbrummelen/nwipe

@@ -1,0 +1,53 @@
+# Kernel config fragment applied on top of the upstream defconfig for the
+# AArch64 EFI (arm64 defconfig) and Raspberry Pi 4 (bcm2711_defconfig) targets.
+#
+# 1) No networking: no IP stack, no Ethernet/Wi-Fi/Bluetooth/CAN/NFC drivers.
+#    CONFIG_NET itself stays on because eudev needs netlink and syslogd
+#    needs UNIX sockets.
+# CONFIG_INET is not set
+# CONFIG_WIRELESS is not set
+# CONFIG_WLAN is not set
+# CONFIG_CFG80211 is not set
+# CONFIG_MAC80211 is not set
+# CONFIG_RFKILL is not set
+# CONFIG_BT is not set
+# CONFIG_CAN is not set
+# CONFIG_NFC is not set
+# CONFIG_NETDEVICES is not set
+# CONFIG_NET_SCHED is not set
+# CONFIG_BRIDGE is not set
+# CONFIG_VLAN_8021Q is not set
+# CONFIG_LLC2 is not set
+# CONFIG_ATALK is not set
+# CONFIG_ATM is not set
+# CONFIG_HAMRADIO is not set
+# CONFIG_IEEE802154 is not set
+# CONFIG_BATMAN_ADV is not set
+# CONFIG_MPLS is not set
+# CONFIG_NET_NSH is not set
+# CONFIG_QRTR is not set
+# CONFIG_NET_9P is not set
+# CONFIG_VSOCKETS is not set
+#
+# 2) Disk drivers built in (not modules): SATA (AHCI, PCIe and platform)
+#    and NVMe, plus USB mass storage (incl. UAS) for the boot/receipt stick.
+CONFIG_ATA=y
+CONFIG_SATA_AHCI=y
+CONFIG_SATA_AHCI_PLATFORM=y
+CONFIG_BLK_DEV_NVME=y
+CONFIG_BLK_DEV_SD=y
+CONFIG_CHR_DEV_SG=y
+CONFIG_USB_STORAGE=y
+CONFIG_USB_UAS=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_XHCI_PCI=y
+# (XHCI_PCI can only be =y if the Renesas helper is not a module)
+CONFIG_USB_XHCI_PCI_RENESAS=y
+#
+# 3) Filesystems for copying wipe receipts to a USB stick.
+CONFIG_VFAT_FS=y
+CONFIG_EXFAT_FS=y
+CONFIG_FUSE_FS=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_ISO8859_1=y
+CONFIG_NLS_UTF8=y

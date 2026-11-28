@@ -1,6 +1,8 @@
 # ShredOS-Lite
 
-ShredOS-Lite is a lightweight, Buildroot-based ShredOS image designed to boot straight into **nwipe** for disk erasure.
+ShredOS-Lite is a lightweight, Buildroot-based ShredOS image for disk erasure with **nwipe**. It boots straight to a root shell on the console; type `nwipe` to start wiping.
+
+**One stick, many machines.** Every image copies the whole system into RAM while it boots. Once the `#` prompt appears you can unplug the boot stick (or SD card) and use it to boot the next machine.
 
 This repository contains the source and project files used to build modern ShredOS-Lite releases.
 
@@ -18,20 +20,82 @@ Version 1.0.3 updates the project to a newer Buildroot base, a newer nwipe versi
 
 If you are working with **v1.0.2 or older**, see [README_LEGACY.md](../../blob/archive/README_LEGACY.md).
 
+## What the current source builds
+
+| | |
+|---|---|
+| **nwipe** | v0.43 (adds NVMe/SATA hardware sanitize; uses `libnvme`) |
+| **Buildroot base** | 2026.08.2 (latest stable release) |
+| **Linux kernel** | 6.1.24 (x86_64, AArch64), Raspberry Pi kernel 6.12 (Pi 4) |
+
+Four images can be built, each in its own output directory:
+
+| Target | Image file | Use it on |
+|---|---|---|
+| x86_64 UEFI | `ShredOS-Lite-x86_64-efi-nwipe-v0.43.img` | Modern PCs (UEFI firmware) |
+| x86_64 BIOS | `ShredOS-Lite-x86_64-bios-nwipe-v0.43.img` | Older PCs or legacy/CSM boot |
+| AArch64 UEFI | `ShredOS-Lite-aarch64-efi-nwipe-v0.43.img` | Generic 64-bit ARM machines with UEFI |
+| Raspberry Pi 4 | `ShredOS-Lite-rpi4-64-nwipe-v0.43.img` | Raspberry Pi 4 / 400 / CM4 (written to a micro-SD card) |
+
+Each image comes with a `SHA256SUMS` file for checking the download.
+
+### What is in the image, and what is not
+
+ShredOS-Lite carries only what is needed to run nwipe and to save wipe receipts to a USB stick:
+
+- **Runs entirely from RAM** on all four images. The boot stick holds only the boot loader and the kernel, with the root filesystem built into the kernel (an initramfs). Nothing is read from the stick after boot.
+- **No networking at all.** There are no Ethernet, Wi-Fi or Bluetooth drivers, no IP stack, no network firmware and no network commands. On the Raspberry Pi 4, the Wi-Fi and Bluetooth radios are also switched off in the firmware configuration.
+- **Disk drivers are built into the kernel:** SATA (AHCI), NVMe, SCSI disks, and USB mass storage (including UAS).
+- **Receipt storage:** USB sticks formatted **FAT32** or **exFAT** can be mounted to copy nwipe's PDF reports. NTFS support (ntfs-3g) is included on the x86_64 and AArch64 PC images.
+- **Disk tools** for checking drives before or after a wipe: `smartctl`, `hdparm`, `nvme`, `dmidecode` (on all four images).
+
+## Using an image
+
+1. Download the image for your machine and its `SHA256SUMS` file, then check it:
+   ```bash
+   sha256sum -c SHA256SUMS
+   ```
+2. Write it to a USB stick (or a micro-SD card for the Pi 4). On Linux:
+   ```bash
+   lsblk -o NAME,SIZE,MODEL,TRAN            # find the stick, e.g. /dev/sdX (TRAN = usb)
+   sudo dd if=ShredOS-Lite-x86_64-efi-nwipe-v0.43.img of=/dev/sdX bs=4M conv=fsync status=progress
+   ```
+   **`dd` erases the target device completely.** Double-check the device name, and never pick an internal disk. On Windows, Raspberry Pi Imager or Rufus (in DD mode) do the same job.
+3. Boot the target machine from the stick. On UEFI machines you may need to turn off Secure Boot.
+   When the `#` prompt appears, the stick can be removed and used to boot the next machine.
+4. At the `#` prompt, type `nwipe`. At boot, ShredOS-Lite writes the machine's serial number (read with `dmidecode`) into nwipe's configuration files in `/etc/nwipe/`.
+
+### Saving wipe receipts to a USB stick
+
+Plug in a **second** USB stick formatted FAT32 or exFAT. From the ShredOS-Lite shell:
+
+```sh
+ls -l /dev/disk/by-id/ | grep usb-       # find the receipt stick, e.g. sdc
+mkdir -p /mnt/usb
+mount /dev/sdc1 /mnt/usb                 # FAT32; use the partition of YOUR receipt stick
+# for an exFAT stick use:  mount -t exfat /dev/sdc1 /mnt/usb
+cp *.pdf /mnt/usb/
+umount /mnt/usb
+```
+
+nwipe writes its PDF reports to the folder it was started from, unless its configuration says otherwise.
+
+**Copy the receipts before you shut down.** The system runs from RAM on every image, so anything not copied to a USB stick is lost at power-off. Use a second USB stick for receipts.
+
 ## What you will find in this repository
 
 This repository contains the ShredOS-Lite project files and documentation needed to build current versions of ShredOS-Lite.
 
 Important files:
 
-- `shredos-lite-external/` — project-specific Buildroot files
+- `shredos-lite-external/` — project-specific Buildroot files (a `br2-external` tree: board files, defconfigs and the nwipe package recipe)
 - [BUILDING.md](BUILDING.md) — current build instructions for Debian/Ubuntu and Arch Linux
 - [RELEASING.md](RELEASING.md) — release preparation notes
 
 ## What should I do next?
 
 ### I just want to use ShredOS-Lite
-Go to the **Releases** page and download the latest release image.
+Go to the **Releases** page and download the latest release image. Then follow [Using an image](#using-an-image) above.
 
 ### I want to build the latest version from source
 Read [BUILDING.md](BUILDING.md).
@@ -47,7 +111,9 @@ That guide includes:
 
 - Debian/Ubuntu prerequisites
 - Arch Linux prerequisites
-- the current Buildroot workflow
+- the current Buildroot 2026.08.2 workflow, with one output directory per target
+- where the finished images and checksums end up
+- QEMU test commands
 - notes about nwipe updates
 - troubleshooting and cleanup steps
 

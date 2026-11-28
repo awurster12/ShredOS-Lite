@@ -8,15 +8,17 @@ This document explains how to organize the repository, prepare release assets, a
 
 The repository should contain **source and documentation only**.
 
-Recommended files and folders:
+Recommended files and folders on the `main` branch:
 
 ```text
 README.md
 BUILDING.md
-README_LEGACY.md
 RELEASING.md
+.gitignore
 shredos-lite-external/
 ```
+
+`README_LEGACY.md` (instructions for v1.0.2 and older) lives on the `archive` branch. `README.md` links to it there.
 
 Do **not** commit generated files such as:
 
@@ -29,10 +31,18 @@ Do **not** commit generated files such as:
 
 ## GitHub Releases contents
 
-Use GitHub Releases for packaged artifacts:
+Use GitHub Releases for packaged artifacts. The current source builds **four images**, so a full release contains:
 
-- `disk.img`
-- source archive, for example `ShredOS-Lite-v1.0.3.tar.gz`
+| Asset | Built by |
+|---|---|
+| `ShredOS-Lite-<version>-x86_64-efi.img` | `pc_x86_64_efi_defconfig` |
+| `ShredOS-Lite-<version>-x86_64-bios.img` | `pc_x86_64_bios_defconfig` |
+| `ShredOS-Lite-<version>-aarch64-efi.img` | `pc_aarch64_efi_defconfig` |
+| `ShredOS-Lite-<version>-rpi4-64.img` | `raspberrypi4_64_nwipe_defconfig` |
+| `SHA256SUMS` | one checksum line per image above |
+| `ShredOS-Lite-<version>.tar.gz` | source archive (Buildroot tree plus `shredos-lite-external/`) |
+
+You can leave out any target you have not built or tested. Just say so in the release notes.
 
 ## Why this is better
 
@@ -56,24 +66,40 @@ Assuming your working tree is:
 
 ```text
 ~/src/
-  buildroot-2026.02/
+  buildroot-2026.08.2/
   shredos-lite-external/
 ```
 
-and you already built successfully.
+and you have already built every target you want to release (see [BUILDING.md](BUILDING.md), section 4).
 
-### 1. Save the built image somewhere safe
+Set the release version once. Every command below uses it:
+
+```bash
+export VER=v1.0.x          # replace with the version you are releasing
+```
+
+### 1. Save the built images somewhere safe
+
+Each target writes its final image to `output/<target>/images/release/`. Copy the images out under release names and make one combined checksum file:
 
 ```bash
 mkdir -p ~/src/release-artifacts
-cp ~/src/buildroot-2026.02/output/images/disk.img ~/src/release-artifacts/ShredOS-Lite-v1.0.3-disk.img
+cd ~/src/buildroot-2026.08.2
+for t in x86_64-efi x86_64-bios aarch64-efi rpi4-64; do
+  img=$(ls output/$t/images/release/*.img 2>/dev/null) || { echo "skipping $t (not built)"; continue; }
+  cp "$img" ~/src/release-artifacts/ShredOS-Lite-$VER-$t.img
+done
+cd ~/src/release-artifacts
+sha256sum ShredOS-Lite-$VER-*.img > SHA256SUMS
+cat SHA256SUMS
 ```
 
 ### 2. Clean the Buildroot tree
 
+Do this only after step 1. It deletes every built image.
+
 ```bash
-cd ~/src/buildroot-2026.02
-make BR2_EXTERNAL=../shredos-lite-external clean
+cd ~/src/buildroot-2026.08.2
 rm -rf output dl .config
 ```
 
@@ -81,32 +107,27 @@ rm -rf output dl .config
 
 ```bash
 cd ~/src
-rm -rf ShredOS-Lite-v1.0.3
-mkdir -p ShredOS-Lite-v1.0.3
-cp -a buildroot-2026.02 ShredOS-Lite-v1.0.3/
-cp -a shredos-lite-external ShredOS-Lite-v1.0.3/
+rm -rf ShredOS-Lite-$VER
+mkdir -p ShredOS-Lite-$VER
+cp -a buildroot-2026.08.2 ShredOS-Lite-$VER/
+cp -a shredos-lite-external ShredOS-Lite-$VER/
 ```
 
 ### 4. Add documentation to the release staging directory
 
-If your final docs live in the repository root, copy them in:
+Copy the docs in from your local repo root:
 
 ```bash
-cp README.md BUILDING.md README_LEGACY.md RELEASING.md ShredOS-Lite-v1.0.3/ 2>/dev/null || true
-```
-
-Or, if you are staging from generated docs:
-
-```bash
-cp /mnt/data/README.md /mnt/data/BUILDING.md /mnt/data/README_LEGACY.md /mnt/data/RELEASING.md ShredOS-Lite-v1.0.3/
+cd <repo-root>
+cp README.md BUILDING.md RELEASING.md ~/src/ShredOS-Lite-$VER/
 ```
 
 ### 5. Create the source archive
 
 ```bash
 cd ~/src
-tar -czf ShredOS-Lite-v1.0.3.tar.gz ShredOS-Lite-v1.0.3
-ls -lh ShredOS-Lite-v1.0.3.tar.gz ~/src/release-artifacts/ShredOS-Lite-v1.0.3-disk.img
+tar -czf ShredOS-Lite-$VER.tar.gz ShredOS-Lite-$VER
+ls -lh ShredOS-Lite-$VER.tar.gz ~/src/release-artifacts/
 ```
 
 ## What to upload where
@@ -117,8 +138,8 @@ From your local repo root:
 
 ```bash
 git status
-git add README.md BUILDING.md README_LEGACY.md RELEASING.md shredos-lite-external
-git commit -m "Prepare ShredOS-Lite 1.0.3 source layout"
+git add README.md BUILDING.md RELEASING.md shredos-lite-external
+git commit -m "Prepare ShredOS-Lite $VER"
 git push origin main
 ```
 
@@ -131,13 +152,12 @@ If your repo branch is not `main`, replace it with the correct branch name.
 1. Open your repository on GitHub.
 2. Click **Releases**.
 3. Click **Draft a new release**.
-4. Set the tag, for example:
-   - `v1.0.3`
-5. Set the release title, for example:
-   - `ShredOS-Lite v1.0.3`
+4. Set the tag to your version, for example `v1.0.x`.
+5. Set the release title, for example `ShredOS-Lite v1.0.x`.
 6. Upload these assets:
-   - `ShredOS-Lite-v1.0.3.tar.gz`
-   - `ShredOS-Lite-v1.0.3-disk.img`
+   - `ShredOS-Lite-<version>.tar.gz`
+   - every `ShredOS-Lite-<version>-<target>.img` you built
+   - `SHA256SUMS`
 7. Publish the release.
 
 ### Using GitHub CLI
@@ -145,12 +165,15 @@ If your repo branch is not `main`, replace it with the correct branch name.
 If `gh` is installed and authenticated:
 
 ```bash
-gh release create v1.0.3 \
-  ~/src/ShredOS-Lite-v1.0.3.tar.gz \
-  ~/src/release-artifacts/ShredOS-Lite-v1.0.3-disk.img \
-  --title "ShredOS-Lite v1.0.3" \
-  --notes "Buildroot 2026.02, nwipe v0.40, modernized build workflow."
+gh release create $VER \
+  ~/src/ShredOS-Lite-$VER.tar.gz \
+  ~/src/release-artifacts/ShredOS-Lite-$VER-*.img \
+  ~/src/release-artifacts/SHA256SUMS \
+  --title "ShredOS-Lite $VER" \
+  --notes "Buildroot 2026.08.2, nwipe v0.43. No networking; SATA/NVMe/USB storage and FAT32/exFAT built into the kernel. Images: x86_64 UEFI, x86_64 BIOS, AArch64 UEFI, Raspberry Pi 4."
 ```
+
+Edit the `--notes` text to list only the targets you are actually releasing, and to say which ones were tested on real hardware.
 
 ## Suggested `.gitignore`
 
@@ -176,7 +199,7 @@ Include a note like this in `README.md`:
 
 For the best experience, use **1.0.3 or newer** by downloading the latest source from the repository or the latest packaged release from GitHub Releases.
 
-If you need instructions for **1.0.2 or older**, see [README_LEGACY.md](README_LEGACY.md).
+If you need instructions for **1.0.2 or older**, see [README_LEGACY.md](../../blob/archive/README_LEGACY.md).
 ```
 
 ## Final pre-release checklist
@@ -192,11 +215,13 @@ Confirm that:
 
 - only source and docs are staged for commit
 - no `output/`, `dl/`, or `.config` files are present
-- `disk.img` is stored separately as a release asset
-- your release archive contains both `buildroot-2026.02/` and `shredos-lite-external/`
+- the images are stored separately as release assets, together with `SHA256SUMS`
+- `sha256sum -c SHA256SUMS` passes in `~/src/release-artifacts/`
+- your release archive contains both `buildroot-2026.08.2/` and `shredos-lite-external/`
 
 ## Recommended release naming
 
-- tag: `v1.0.3`
-- image asset: `ShredOS-Lite-v1.0.3-disk.img`
-- source asset: `ShredOS-Lite-v1.0.3.tar.gz`
+- tag: `v1.0.x` (your version)
+- image assets: `ShredOS-Lite-v1.0.x-<target>.img`, where `<target>` is `x86_64-efi`, `x86_64-bios`, `aarch64-efi` or `rpi4-64`
+- checksum asset: `SHA256SUMS`
+- source asset: `ShredOS-Lite-v1.0.x.tar.gz`

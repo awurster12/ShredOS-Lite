@@ -1,74 +1,67 @@
-Bare PC sample config
-=====================
+ShredOS-Lite x86_64 board files (UEFI and BIOS)
+================================================
+
+This directory holds the x86_64 board files used by
+configs/pc_x86_64_efi_defconfig and configs/pc_x86_64_bios_defconfig.
+The full build instructions are in BUILDING.md in the repository root.
+
+Files
+-----
+
+  Both images run entirely from RAM: the root filesystem is an initramfs
+  built into bzImage, so the USB stick can be removed once the prompt
+  appears.
+
+  linux.config        Kernel config for both x86_64 targets. No networking
+                      (no IP stack, no Ethernet/Wi-Fi/Bluetooth drivers).
+                      SATA (AHCI), NVMe, SCSI disk/generic, USB storage + UAS,
+                      VFAT, exFAT and NLS are built in (=y).
+  grub-efi.cfg        GRUB menu for the UEFI image.
+  grub-bios.cfg       GRUB menu for the BIOS image (loads /boot/bzImage
+                      from the FAT boot partition; no root= needed).
+  genimage-efi.cfg    UEFI disk layout (GPT, EFI system partition).
+  genimage-bios.cfg   BIOS disk layout (MBR + GRUB core + one FAT partition
+                      with boot/bzImage and boot/grub/grub.cfg).
+  post-image-efi.sh   Runs genimage, then ../common/finalize-artifacts.sh.
+  post-image-bios.sh  Same, for the BIOS image (also copies GRUB's MBR
+                      boot code, boot.img, from the grub2 build directory).
+  post-build.sh       Runs on the target root filesystem before imaging.
+  overlay/            Files copied into the root filesystem.
+  patches/            Package patches/hashes for this board.
+  linux-nwipe.config  Not referenced by any defconfig (kept from older
+                      layouts; linux.config is the one in use).
 
 1. Build
+--------
 
-  First select the appropriate target you want.
+  Run from the Buildroot tree (Buildroot 2026.08.2). Each target gets its own
+  output directory:
 
-  For BIOS-based boot strategy:
+  $ make O=output/x86_64-efi  BR2_EXTERNAL=<path>/shredos-lite-external pc_x86_64_efi_defconfig
+  $ make O=output/x86_64-efi
 
-  $ make pc_x86_64_bios_defconfig
-
-  For EFI-based boot strategy on a GPT-partitioned disk:
-
-  $ make pc_x86_64_efi_defconfig
-
-  Add any additional packages required and build:
-
-  $ make
+  $ make O=output/x86_64-bios BR2_EXTERNAL=<path>/shredos-lite-external pc_x86_64_bios_defconfig
+  $ make O=output/x86_64-bios
 
 2. Write the image
+------------------
 
-  The build process will create a all-in-one image called disk.img in
-  output/images.
+  The flashable image and its checksum are in:
 
-  Write the image to a pendrive:
+    output/x86_64-efi/images/release/ShredOS-Lite-x86_64-efi-nwipe-v0.43.img
+    output/x86_64-bios/images/release/ShredOS-Lite-x86_64-bios-nwipe-v0.43.img
 
-  $ dd if=output/images/disk.img of=/dev/sdX; sync
+  Write it to a USB stick. dd erases the whole target device, so check
+  the device name with lsblk first:
 
-  Once it's done insert it into the target PC and boot.
+  $ sudo dd if=<image> of=/dev/sdX bs=4M conv=fsync status=progress
 
-  Remember that if said PC has another boot device you might need to
-  select this alternative for it to boot.
+  Then boot the target PC from the stick. In the case of UEFI boot you
+  might need to disable Secure Boot in the firmware setup.
 
-  In the case of EFI boot you might need to disable Secure Boot from
-  the setup as well.
+3. Emulation in QEMU
+--------------------
 
-3. Enjoy
-
-Emulation in qemu (BIOS)
-========================
-
-1. Edit grub-bios.cfg
-
-  Since the driver will show up in the virtual machine as /dev/vda,
-  change board/pc/grub-bios.cfg to use root=/dev/vda1 instead of
-  root=/dev/sda1. Then rebuild grub2 and the image:
-
-    make grub2-rebuild && make
-
-2. Run the emulation with:
-
-qemu-system-x86_64 \
-	-M pc \
-	-drive file=output/images/disk.img,if=virtio,format=raw \
-	-net nic,model=virtio \
-	-net user
-
-
-Emulation in qemu (UEFI)
-========================
-
-Run the emulation with:
-
-qemu-system-x86_64 \
-	-M pc \
-	-bios </path/to/OVMF_CODE.fd> \
-	-drive file=output/images/disk.img,if=virtio,format=raw \
-	-net nic,model=virtio \
-	-net user
-
-Note that </path/to/OVMF.fd> needs to point to a valid x86_64 UEFI
-firmware image for qemu. It may be provided by your distribution as a
-edk2 or OVMF package, in path such as
-/usr/share/edk2/ovmf/OVMF_CODE.fd .
+  See "Testing in QEMU (x86_64)" in BUILDING.md. Boot a copy of the image
+  so the built one stays untouched. The kernel has no network
+  drivers, so the QEMU network options (-net nic / -net user) do nothing.

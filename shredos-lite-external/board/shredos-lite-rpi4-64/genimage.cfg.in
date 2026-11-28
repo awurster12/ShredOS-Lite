@@ -1,3 +1,6 @@
+# Raspberry Pi 4: one FAT boot partition only. The root filesystem is an
+# initramfs built into the kernel Image, so the system runs from RAM and the
+# SD card / USB stick is not needed after boot.
 image boot.vfat {
 	vfat {
 		files = {
@@ -5,7 +8,8 @@ image boot.vfat {
 		}
 	}
 
-	size = 32M
+	# Image now carries the whole root filesystem (initramfs).
+	size = 96M
 }
 
 image sdcard.img {
@@ -16,10 +20,5 @@ image sdcard.img {
 		partition-type = 0xC
 		bootable = "true"
 		image = "boot.vfat"
-	}
-
-	partition rootfs {
-		partition-type = 0x83
-		image = "rootfs.ext4"
 	}
 }
