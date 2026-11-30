@@ -8,8 +8,8 @@ The current recommended base is **Buildroot 2026.08.2** (latest stable release; 
 > pinned Linux 6.1.24 kernel does not build with it (`cannot use keyword 'false' as enumeration
 > constant`). The x86_64 (BIOS/UEFI) and AArch64 defconfigs therefore set `BR2_GCC_VERSION_14_X=y`
 > (GCC 14.4.0). The Raspberry Pi 4 defconfig uses an external Bootlin toolchain and kernel 6.12, so it
-> is unaffected. The IBM Power (ppc64le) defconfig uses kernel 6.18.7, which builds with the default
-> GCC 15, so it is not pinned. This only concerns the cross-compiler Buildroot builds; your host compiler does not matter.
+> is unaffected. The IBM Power (ppc64le) and Apple PowerMac (G3/G4 and G5) defconfigs use kernel
+> 6.18.7, which builds with the default GCC 15, so they are not pinned. This only concerns the cross-compiler Buildroot builds; your host compiler does not matter.
 
 ## Overview
 
@@ -41,16 +41,19 @@ shredos-lite-external/
 │   ├── common/                (finalize-artifacts.sh, linux-arm64-nwipe.fragment, busybox-no-network.fragment)
 │   ├── shredos-lite/          (x86_64: linux.config, GRUB, genimage)
 │   ├── shredos-lite-aarch64/
+│   ├── shredos-lite-powermac/ (Apple PowerMac G3/G4 and G5: linux.fragment, GRUB, Mac ISO)
 │   ├── shredos-lite-ppc64le/  (IBM Power: linux.fragment, GRUB, hybrid ISO)
 │   └── shredos-lite-rpi4-64/
 ├── configs/
 │   ├── pc_x86_64_bios_defconfig
 │   ├── pc_x86_64_efi_defconfig
 │   ├── pc_aarch64_efi_defconfig
+│   ├── powermac_g3g4_nwipe_defconfig
+│   ├── powermac_g5_nwipe_defconfig
 │   ├── ppc64le_nwipe_defconfig
 │   └── raspberrypi4_64_nwipe_defconfig
 └── package/
-    ├── grub2-ieee1275/        (GRUB for PowerPC Open Firmware, used by ppc64le)
+    ├── grub2-ieee1275/        (GRUB for PowerPC Open Firmware, used by ppc64le and PowerMac)
     └── nwipe/
 ```
 
@@ -93,8 +96,8 @@ cd ~/src/buildroot-2026.08.2
 ```
 
 Each target is built in its **own output directory** (`O=output/<target>`), so
-x86_64 BIOS, x86_64 UEFI, AArch64 and Raspberry Pi 4 builds never overwrite each
-other and can be rebuilt independently.
+the x86_64 BIOS, x86_64 UEFI, AArch64, Raspberry Pi 4, IBM Power and PowerMac
+builds never overwrite each other and can be rebuilt independently.
 
 ### x86_64 UEFI build
 
@@ -224,6 +227,122 @@ To test it as a USB stick instead, replace the two CD lines with
 and use `-boot c`. QEMU's `pseries` firmware (SLOF) is not PowerVM firmware and not Petitboot, so a
 QEMU boot does not prove the image boots on real IBM hardware.
 
+### Apple PowerMac builds (G3/G4 and G5)
+
+> **Untested on real hardware.** Both PowerMac images were built and boot-tested only in QEMU's
+> emulated `mac99` PowerMac (with G3, G4 and G5 processors). They have not been run on a real Mac.
+> Test them on a machine you can afford to experiment with before relying on them.
+
+There are two images, because a 32-bit kernel cannot run on a G5's 64-bit processor:
+
+| Image | Defconfig | Runs on |
+|---|---|---|
+| `ShredOS-Lite-powermac-g3g4-nwipe-v0.43.iso` | `powermac_g3g4_nwipe_defconfig` | 32-bit, tuned for the G3 (750) so it also runs on every G4 |
+| `ShredOS-Lite-powermac-g5-nwipe-v0.43.iso` | `powermac_g5_nwipe_defconfig` | 64-bit, for the G5 (970): PowerMac G5, iMac G5, Xserve G5 |
+
+```bash
+# G3 / G4
+make O=output/powermac-g3g4 BR2_EXTERNAL=../shredos-lite-external powermac_g3g4_nwipe_defconfig
+make O=output/powermac-g3g4 olddefconfig
+make O=output/powermac-g3g4
+
+# G5
+make O=output/powermac-g5 BR2_EXTERNAL=../shredos-lite-external powermac_g5_nwipe_defconfig
+make O=output/powermac-g5 olddefconfig
+make O=output/powermac-g5
+```
+
+Each target builds its own big-endian cross-compiler (GCC 15), so the first build takes noticeably
+longer than the x86_64 ones. Both use `package/grub2-ieee1275/` (GRUB 2.14 for Open Firmware). The
+G5 build also downloads the prebuilt Bootlin 32-bit PowerPC cross-compiler (about 80 MB), for the
+same reason as the ppc64le build: GRUB's firmware code is 32-bit, and the 64-bit compiler cannot
+produce it. The G3/G4 build compiles GRUB with its own 32-bit compiler and needs no extra download.
+
+**Supported Macs:** only **New World** Macs (1998 and later) with Open Firmware 3: the Blue & White
+G3, the iMac G3 (slot-loading and tray-loading), every G4 (Power Mac, iMac, eMac, Mac mini,
+Xserve, PowerBook and iBook) and every G5. The beige G3 and older Macs cannot boot this ISO.
+
+**What the ISO contains:** an ISO 9660 filesystem plus an **Apple Partition Map** with an **HFS+**
+view. Its blessed folder, `/System/Library/CoreServices`, holds `BootX` (GRUB's `grub.chrp` boot
+script, file type `tbxi`) and `grub.elf`. `/boot/grub/grub.cfg` and the kernel (`/boot/vmlinux`,
+with the root filesystem built in) complete it. The root filesystem is compressed with xz.
+
+GRUB shows two entries and boots the first after 5 seconds:
+
+- **NWipe**: screen and keyboard (`console=tty0`).
+- **NWipe (serial console)**: the built-in serial port (`console=ttyPZ0,57600`), for an Xserve or a
+  Mac with a serial adapter.
+
+As on the other images, a root shell opens and nwipe is started by typing `nwipe`.
+
+#### Booting a PowerMac from CD
+
+1. Burn the ISO to a CD-R (or DVD-R) as a disc image, not as a data file.
+2. Insert it, restart the Mac and **hold C** until the GRUB menu appears. Holding **Option** at the
+   chime opens the Startup Manager, which can also pick the CD.
+3. When the `#` prompt appears, the system runs from RAM and the CD can be ejected.
+
+#### Booting a PowerMac from a USB stick
+
+1. Write the ISO to a USB stick, the same way as the other images:
+   ```bash
+   sudo dd if=ShredOS-Lite-powermac-g5-nwipe-v0.43.iso of=/dev/sdX bs=4M conv=fsync status=progress
+   ```
+2. Plug the stick in, restart and hold **Command-Option-O-F** to reach the Open Firmware prompt.
+3. Boot from the stick. On most G4s and G5s the alias `ud` points at the first USB stick:
+   ```text
+   boot ud:,\\:tbxi
+   ```
+   If `ud` is not defined, type `devalias` to list the device names, find the USB disk path
+   (for example `/pci@f2000000/usb@1b,1/disk@1`) and use it in place of `ud`.
+
+USB booting depends on the Mac's firmware: not every model can boot from USB (the Blue & White G3
+and early USB 1.1 models generally cannot). Use a CD on those.
+
+#### Notes for PowerMacs
+
+- **Disk drivers built in:** the built-in Mac IDE/ATA controller, the G5's built-in SATA
+  (ServerWorks K2), common add-in SATA cards (Silicon Image SiI3112/3114/3124/3132, AHCI), NVMe,
+  the Blue & White G3's built-in SCSI (MESH/53C94), add-in SCSI cards (Adaptec, LSI/Symbios),
+  FireWire disks (SBP-2) and USB mass storage.
+- **Keyboards and screens:** ADB keyboards (CUDA and PMU) and USB keyboards, including Apple ones.
+  Screen drivers for the Open Firmware framebuffer and ATI (Radeon, Rage 128, Mach64) and NVIDIA
+  cards.
+- **Fan and temperature control** are built in, so a long wipe cannot overheat the machine: the
+  ADT746x and "windtunnel" thermostats on the G4, and the SMU and windfarm drivers for every G5
+  model (including the PowerMac7,2/7,3 and the Xserve G5, which Linux's own G5 settings leave out).
+- **Machine serial:** there is no `dmidecode` on PowerPC. The serial for the nwipe report is read
+  from `/proc/device-tree/serial-number`; older Macs that do not publish it report `UNKNOWN`.
+- **Memory:** the whole system runs from RAM. Allow at least 256 MB.
+
+#### Known messages at boot (harmless, PowerMac)
+
+GRUB prints `couldn't examine /ibm,secure-boot property` before showing its menu. In QEMU, Open
+Firmware also prints `call-method color! failed` and `call-method block-size failed`. Booting
+continues normally. nwipe prints `Install dmidecode!`, as on ppc64le.
+
+#### Testing in QEMU (PowerMac)
+
+On a Debian/Ubuntu host (`sudo apt-get install qemu-system-ppc`), boot the ISO as a CD with a
+scratch IDE disk to wipe:
+
+```bash
+qemu-img create -f raw scratch.img 64M
+# G4 (use -cpu 750 for a G3)
+qemu-system-ppc -M mac99 -cpu 7400 -m 512 -nographic \
+  -cdrom ShredOS-Lite-powermac-g3g4-nwipe-v0.43.iso -boot d \
+  -drive file=scratch.img,format=raw,if=ide,index=0
+# G5
+qemu-system-ppc64 -M mac99 -cpu 970fx -m 1024 -nographic \
+  -cdrom ShredOS-Lite-powermac-g5-nwipe-v0.43.iso -boot d \
+  -drive file=scratch.img,format=raw,if=ide,index=0
+```
+
+`-nographic` puts the console on QEMU's terminal, so pick the **NWipe (serial console)** entry
+(press the down arrow, then Enter, within 5 seconds). QEMU's `mac99` machine is a G4-era board even
+with a G5 processor, and its firmware (OpenBIOS) is not Apple's, so the G5's SATA, fan control and
+USB booting are not exercised, and a QEMU boot does not prove the images boot on a real Mac.
+
 `BR2_EXTERNAL` only needs to be given once per output directory; it is remembered there.
 To share downloaded sources between targets, export `BR2_DL_DIR=~/src/dl` before building.
 
@@ -232,10 +351,10 @@ To share downloaded sources between targets, export `BR2_DL_DIR=~/src/dl` before
 ShredOS-Lite only carries what is needed to run nwipe and to save wipe
 receipts to a USB stick:
 
-- **Runs from RAM on every target.** All five defconfigs use
+- **Runs from RAM on every target.** All seven defconfigs use
   `BR2_TARGET_ROOTFS_INITRAMFS=y`: the root filesystem is packed into the
   kernel image, and the boot media holds only a FAT boot partition (GRUB or
-  the Pi firmware, plus the kernel; an ISO with GRUB and the kernel on ppc64le). After the `#` prompt appears, the boot
+  the Pi firmware, plus the kernel; an ISO with GRUB and the kernel on ppc64le and PowerMac). After the `#` prompt appears, the boot
   stick / SD card can be removed and used to boot the next machine. Files
   written at runtime (nwipe PDFs, `/etc/nwipe`) live in RAM: copy receipts to
   a USB stick before power-off.
@@ -247,7 +366,7 @@ receipts to a USB stick:
   NVMe, SCSI disk + SCSI generic (for hdparm/smartctl/sg3_utils), USB mass
   storage + UAS.
 - **USB receipt filesystems built in:** FAT/FAT32 (vfat), exFAT, plus NTFS via
-  ntfs-3g (FUSE) on the x86_64, AArch64 PC and ppc64le images.
+  ntfs-3g (FUSE) on the x86_64, AArch64 PC, ppc64le and PowerMac images.
 
 x86_64 uses the full custom kernel config `board/shredos-lite/linux.config`.
 AArch64 and the Raspberry Pi 4 start from the upstream defconfig and apply
@@ -266,6 +385,16 @@ IBM Power (ppc64le) starts from the upstream `ppc64le_defconfig` and applies
 The ppc64le boot media is an ISO instead of a FAT partition. There is no `dmidecode` on ppc64le,
 because PowerPC has no SMBIOS; the machine serial for the nwipe report is read from
 `/proc/device-tree/system-id` (or `serial-number`) instead.
+
+Apple PowerMac (G3/G4 and G5) starts from the upstream `pmac32_defconfig` (G3/G4) or
+`g5_defconfig` (G5) and applies `board/shredos-lite-powermac/linux.fragment` to both. That fragment
+turns networking off (including AirPort Wi-Fi, Bluetooth and FireWire networking), loadable modules
+off, and RAM disks and loop devices off (so they do not appear in nwipe's device list). It builds in
+the Mac disk, keyboard, screen and fan-control drivers listed under
+[Notes for PowerMacs](#notes-for-powermacs), and compresses the built-in root filesystem with xz.
+On the G5 it also turns off 32-bit program support (`CONFIG_COMPAT`): the whole G5 root filesystem
+is 64-bit, and the 64-bit-only cross-compiler cannot build the 32-bit vDSO that option needs.
+The PowerMac boot media is an ISO with an Apple Partition Map and HFS+.
 
 ### Verbose single-job build
 
@@ -286,16 +415,19 @@ buildroot-2026.08.2/output/x86_64-bios/images/release/ShredOS-Lite-x86_64-bios-n
 buildroot-2026.08.2/output/aarch64-efi/images/release/ShredOS-Lite-aarch64-efi-nwipe-v0.43.img
 buildroot-2026.08.2/output/rpi4-64/images/release/ShredOS-Lite-rpi4-64-nwipe-v0.43.img
 buildroot-2026.08.2/output/ppc64le/images/release/ShredOS-Lite-ppc64le-nwipe-v0.43.iso
+buildroot-2026.08.2/output/powermac-g3g4/images/release/ShredOS-Lite-powermac-g3g4-nwipe-v0.43.iso
+buildroot-2026.08.2/output/powermac-g5/images/release/ShredOS-Lite-powermac-g5-nwipe-v0.43.iso
 ```
 
 The `release/*.img` file is a hard link to `disk.img` (`sdcard.img` on the Pi 4;
-`disk.iso` and a `.iso` name for ppc64le), so it takes no extra space. List them with:
+`disk.iso` and a `.iso` name for ppc64le and PowerMac), so it takes no extra space. List them with:
 
 ```bash
 ls -l ~/src/buildroot-2026.08.2/output/*/images/release/
 ```
 
-The ppc64le kernel and its embedded root filesystem are also in `output/ppc64le/images/vmlinux`.
+The ppc64le and PowerMac kernels, with their embedded root filesystems, are also in
+`output/<target>/images/vmlinux`.
 
 ### Testing in QEMU (x86_64)
 

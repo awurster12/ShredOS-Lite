@@ -26,9 +26,9 @@ If you are working with **v1.0.2 or older**, see [README_LEGACY.md](../../blob/a
 |---|---|
 | **nwipe** | v0.43 (adds NVMe/SATA hardware sanitize; uses `libnvme`) |
 | **Buildroot base** | 2026.08.2 (latest stable release) |
-| **Linux kernel** | 6.1.24 (x86_64, AArch64), Raspberry Pi kernel 6.12 (Pi 4), 6.18.7 (ppc64le) |
+| **Linux kernel** | 6.1.24 (x86_64, AArch64), Raspberry Pi kernel 6.12 (Pi 4), 6.18.7 (ppc64le, PowerMac) |
 
-Five images can be built, each in its own output directory:
+Seven images can be built, each in its own output directory:
 
 | Target | Image file | Use it on |
 |---|---|---|
@@ -37,6 +37,8 @@ Five images can be built, each in its own output directory:
 | AArch64 UEFI | `ShredOS-Lite-aarch64-efi-nwipe-v0.43.img` | Generic 64-bit ARM machines with UEFI |
 | Raspberry Pi 4 | `ShredOS-Lite-rpi4-64-nwipe-v0.43.img` | Raspberry Pi 4 / 400 / CM4 (written to a micro-SD card) |
 | IBM Power (ppc64le) | `ShredOS-Lite-ppc64le-nwipe-v0.43.iso` | IBM POWER8 or newer: PowerVM LPARs (virtual optical via the VIOS) and bare-metal OpenPOWER/OPAL machines (USB stick, Petitboot). **New and untested on real hardware**; see [BUILDING.md](BUILDING.md#ibm-power-ppc64le-build) |
+| Apple PowerMac G3/G4 | `ShredOS-Lite-powermac-g3g4-nwipe-v0.43.iso` | New World Macs (1998 and later) with a G3 or G4: Blue & White G3, iMac G3, Power Mac/iMac/eMac/Mac mini/PowerBook/iBook G4 (CD, or USB stick on models that can boot USB). **New and untested on real hardware**; see [BUILDING.md](BUILDING.md#apple-powermac-builds-g3g4-and-g5) |
+| Apple PowerMac G5 | `ShredOS-Lite-powermac-g5-nwipe-v0.43.iso` | Power Mac G5, iMac G5 and Xserve G5 (CD or USB stick). **New and untested on real hardware**; see [BUILDING.md](BUILDING.md#apple-powermac-builds-g3g4-and-g5) |
 
 Each image comes with a `SHA256SUMS` file for checking the download.
 
@@ -50,6 +52,7 @@ ShredOS-Lite carries only what is needed to run nwipe and to save wipe receipts 
 - **Receipt storage:** USB sticks formatted **FAT32** or **exFAT** can be mounted to copy nwipe's PDF reports. NTFS support (ntfs-3g) is included on the x86_64 and AArch64 PC images.
 - **Disk tools** for checking drives before or after a wipe: `smartctl`, `hdparm`, `nvme`, `dmidecode` (on the four x86_64 and ARM images).
 - **IBM Power (ppc64le) image:** also runs from RAM with no networking. It adds the IBM PowerVM virtual SCSI/Fibre Channel drivers and the `ipr`, `mpt3sas` and `megaraid_sas` SAS/RAID drivers, includes NTFS support, and has no `dmidecode` (PowerPC has no SMBIOS; the machine serial is read from the device tree instead). On a PowerVM LPAR, nwipe sees only the virtual disks the VIOS gives that partition.
+- **Apple PowerMac images (G3/G4 and G5):** also run from RAM with no networking (no AirPort Wi-Fi or Bluetooth). They add the Mac IDE/ATA, G5 SATA, FireWire, add-in SATA/SCSI card and NVMe drivers, ADB and USB keyboards, and fan/temperature control so a long wipe cannot overheat the machine. They include NTFS support and have no `dmidecode`; the serial is read from the device tree and older Macs report `UNKNOWN`. Allow at least 256 MB of RAM. To boot from CD, hold **C** at startup; booting from USB needs an Open Firmware command (see [BUILDING.md](BUILDING.md#booting-a-powermac-from-a-usb-stick)).
 
 ## Using an image
 
