@@ -1,0 +1,183 @@
+# Kernel config fragment for the Apple PowerMac targets, applied on top of
+# the upstream defconfig: "pmac32" (powermac-g3g4, 32-bit) or "g5"
+# (powermac-g5, 64-bit). Options that do not exist on one of the two
+# (e.g. G5 fan control on the 32-bit kernel) are ignored by Kconfig.
+#
+# 0) No loadable modules: everything the image needs is built in below,
+#    and nothing else is carried in the RAM root filesystem.
+# CONFIG_MODULES is not set
+#
+# 1) No networking: no IP stack, no Ethernet/Wi-Fi (AirPort)/Bluetooth.
+#    CONFIG_NET itself stays on because eudev needs netlink and syslogd
+#    needs UNIX sockets.
+# CONFIG_INET is not set
+# CONFIG_WIRELESS is not set
+# CONFIG_WLAN is not set
+# CONFIG_CFG80211 is not set
+# CONFIG_MAC80211 is not set
+# CONFIG_RFKILL is not set
+# CONFIG_BT is not set
+# CONFIG_NETDEVICES is not set
+# CONFIG_ETHERNET is not set
+# CONFIG_NETCONSOLE is not set
+# CONFIG_NET_SCHED is not set
+# CONFIG_NETFILTER is not set
+# CONFIG_BRIDGE is not set
+# CONFIG_VLAN_8021Q is not set
+# CONFIG_ATALK is not set
+# CONFIG_ATM is not set
+# CONFIG_IRDA is not set
+# CONFIG_PPP is not set
+# CONFIG_SLIP is not set
+# CONFIG_USB_NET_DRIVERS is not set
+# CONFIG_FIREWIRE_NET is not set
+#
+# 1b) With modules off, every "=m" in the defconfig would become "=y".
+#     Switch off the subsystems nwipe does not need.
+# CONFIG_SOUND is not set
+# CONFIG_MEDIA_SUPPORT is not set
+# CONFIG_DRM is not set
+# CONFIG_PCCARD is not set
+# CONFIG_MAC_FLOPPY is not set
+# CONFIG_PARPORT is not set
+# CONFIG_USB_SERIAL is not set
+# CONFIG_USB_PRINTER is not set
+# CONFIG_USB_ACM is not set
+# CONFIG_BLK_DEV_NBD is not set
+#     No RAM disks or loop devices: they would show up in nwipe's list of
+#     wipeable devices (ram0..ram15, loop0..).
+# CONFIG_BLK_DEV_RAM is not set
+# CONFIG_BLK_DEV_LOOP is not set
+# CONFIG_MD is not set
+# CONFIG_BTRFS_FS is not set
+# CONFIG_XFS_FS is not set
+# CONFIG_JFS_FS is not set
+# CONFIG_EXT4_FS is not set
+# CONFIG_UDF_FS is not set
+# CONFIG_HFS_FS is not set
+# CONFIG_HFSPLUS_FS is not set
+# CONFIG_CRAMFS is not set
+# CONFIG_SQUASHFS is not set
+# CONFIG_NFS_FS is not set
+# CONFIG_CIFS is not set
+# CONFIG_KVM is not set
+# CONFIG_VIRTUALIZATION is not set
+# CONFIG_KUNIT is not set
+# CONFIG_RUNTIME_TESTING_MENU is not set
+# CONFIG_PMAC_APM_EMU is not set
+#     G5: the whole root filesystem is 64-bit, so 32-bit program support
+#     is not needed. It would also make the kernel build a 32-bit vDSO,
+#     which the 64-bit-only cross compiler cannot do ("-m32 not supported").
+# CONFIG_COMPAT is not set
+# CONFIG_PMAC_RACKMETER is not set
+#
+# 2) Disk drivers built in (not modules).
+#    SCSI disk + SCSI generic (for hdparm/smartctl/sg3_utils)
+CONFIG_SCSI=y
+CONFIG_BLK_DEV_SD=y
+CONFIG_CHR_DEV_SG=y
+CONFIG_SCSI_LOWLEVEL=y
+#    Built-in Mac IDE/ATA (every New World Mac), G5 built-in SATA
+#    (ServerWorks K2), common add-in SATA cards (Silicon Image
+#    SiI3112/3114/3124/3132) and AHCI
+CONFIG_ATA=y
+CONFIG_ATA_SFF=y
+CONFIG_ATA_BMDMA=y
+CONFIG_PATA_MACIO=y
+CONFIG_SATA_SVW=y
+CONFIG_SATA_SIL=y
+CONFIG_SATA_SIL24=y
+CONFIG_SATA_AHCI=y
+#    NVMe (PCIe adapters in PCIe G5s)
+CONFIG_BLK_DEV_NVME=y
+#    Built-in SCSI of the Blue & White G3 era plus add-in SCSI cards
+#    (Adaptec, LSI/Symbios)
+CONFIG_SCSI_MESH=y
+CONFIG_SCSI_MAC53C94=y
+CONFIG_SCSI_AIC7XXX=y
+CONFIG_SCSI_SYM53C8XX_2=y
+#    FireWire (IEEE 1394) disks
+CONFIG_FIREWIRE=y
+CONFIG_FIREWIRE_OHCI=y
+CONFIG_FIREWIRE_SBP2=y
+#    USB host controllers + mass storage (incl. UAS) for the boot/receipt
+#    stick, and USB keyboards (incl. Apple keyboards)
+CONFIG_USB_SUPPORT=y
+CONFIG_USB=y
+CONFIG_USB_PCI=y
+CONFIG_USB_OHCI_HCD=y
+CONFIG_USB_OHCI_HCD_PCI=y
+CONFIG_USB_EHCI_HCD=y
+CONFIG_USB_EHCI_PCI=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_XHCI_PCI=y
+CONFIG_USB_STORAGE=y
+CONFIG_USB_UAS=y
+CONFIG_HID=y
+CONFIG_HID_GENERIC=y
+CONFIG_NEW_LEDS=y
+CONFIG_LEDS_CLASS=y
+CONFIG_HID_APPLE=y
+CONFIG_USB_HID=y
+#
+# 3) Filesystems for copying wipe receipts to a USB stick.
+CONFIG_VFAT_FS=y
+CONFIG_EXFAT_FS=y
+CONFIG_FUSE_FS=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_ISO8859_1=y
+CONFIG_NLS_UTF8=y
+#
+# 4) Mac hardware: ADB keyboards (CUDA on Blue & White G3 / early G4,
+#    PMU on later G4s, G5s and portables), the built-in serial port
+#    (console=ttyPZ0) and screen drivers (Open Firmware framebuffer plus
+#    ATI and NVIDIA cards).
+CONFIG_MACINTOSH_DRIVERS=y
+CONFIG_ADB=y
+CONFIG_ADB_CUDA=y
+CONFIG_ADB_PMU=y
+CONFIG_INPUT_ADBHID=y
+CONFIG_INPUT_KEYBOARD=y
+CONFIG_SERIAL_PMACZILOG=y
+# CONFIG_SERIAL_PMACZILOG_TTYS is not set
+CONFIG_SERIAL_PMACZILOG_CONSOLE=y
+CONFIG_VT=y
+CONFIG_VT_CONSOLE=y
+CONFIG_FB=y
+CONFIG_FB_OF=y
+CONFIG_FB_RADEON=y
+CONFIG_FB_ATY128=y
+CONFIG_FB_ATY=y
+CONFIG_FB_NVIDIA=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+#
+# 4b) Temperature and fan control, so a long wipe cannot overheat the
+#     machine. G3/G4: ADT746x and "windtunnel" thermostats. G5: SMU and
+#     the windfarm drivers for every G5 model (PowerMac7,2/7,3 and the
+#     Xserve G5 included, which the upstream g5 defconfig leaves out).
+CONFIG_I2C=y
+CONFIG_I2C_POWERMAC=y
+CONFIG_THERM_ADT746X=y
+CONFIG_THERM_WINDTUNNEL=y
+CONFIG_PMAC_SMU=y
+CONFIG_WINDFARM=y
+CONFIG_WINDFARM_PM72=y
+CONFIG_WINDFARM_RM31=y
+CONFIG_WINDFARM_PM81=y
+CONFIG_WINDFARM_PM91=y
+CONFIG_WINDFARM_PM112=y
+CONFIG_WINDFARM_PM121=y
+#
+# 5) nwipe's AES-256-CTR PRNG uses the kernel crypto API through an
+#    AF_ALG socket ("ctr(aes)").
+CONFIG_CRYPTO_USER_API_SKCIPHER=y
+CONFIG_CRYPTO_CTR=y
+CONFIG_CRYPTO_AES=y
+#
+# 6) Run from RAM: the Buildroot initramfs is embedded in vmlinux,
+#    xz-compressed to keep the kernel small for Macs with little memory.
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_XZ=y
+CONFIG_INITRAMFS_COMPRESSION_XZ=y
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y

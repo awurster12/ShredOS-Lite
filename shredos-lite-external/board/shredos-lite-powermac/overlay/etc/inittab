@@ -1,0 +1,11 @@
+::sysinit:/etc/init.d/rcS
+
+# Root shell on the kernel console: the screen and keyboard (console=tty0,
+# the default GRUB entry) or the built-in serial port (console=ttyPZ0, the
+# "serial console" GRUB entry).
+console::respawn:-/bin/sh
+
+::ctrlaltdel:/sbin/reboot
+
+::shutdown:/bin/umount -a -r
+::shutdown:/sbin/swapoff -a
