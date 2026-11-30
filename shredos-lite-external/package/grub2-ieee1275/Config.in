@@ -1,0 +1,14 @@
+config BR2_PACKAGE_GRUB2_IEEE1275
+	bool "grub2 for PowerPC Open Firmware (powerpc-ieee1275)"
+	depends on BR2_powerpc || BR2_powerpc64 || BR2_powerpc64le
+	help
+	  Builds GRUB 2 for IBM/Apple Open Firmware (IEEE 1275) PowerPC
+	  machines: PowerVM LPARs, OpenPOWER/OPAL (Petitboot can also
+	  read its grub.cfg), QEMU pseries and PowerMacs.
+
+	  Buildroot's own grub2 package has no PowerPC support. This
+	  package builds the same GRUB release for the powerpc-ieee1275
+	  platform and installs its module directory to
+	  $(BINARIES_DIR)/grub-powerpc-ieee1275/, where the board's
+	  post-image script turns it into a bootable ISO with
+	  grub-mkimage and xorriso. Nothing is installed to the target.

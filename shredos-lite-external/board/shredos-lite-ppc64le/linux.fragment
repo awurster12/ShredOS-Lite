@@ -1,0 +1,156 @@
+# Kernel config fragment for the ppc64le (IBM Power) target, applied on top
+# of the upstream "ppc64le_defconfig" (ppc64_defconfig + le.config). That
+# base kernel supports IBM PowerVM/KVM guests (pseries) and bare-metal
+# OpenPOWER/OPAL machines (powernv), POWER8 and newer.
+#
+# 0) No loadable modules: everything the image needs is built in below,
+#    and nothing else is carried in the RAM root filesystem.
+# CONFIG_MODULES is not set
+#
+# 1) No networking: no IP stack, no Ethernet/Wi-Fi/Bluetooth/InfiniBand
+#    drivers (this also removes the IBM ibmveth/ibmvnic virtual NICs).
+#    CONFIG_NET itself stays on because eudev needs netlink and syslogd
+#    needs UNIX sockets.
+# CONFIG_INET is not set
+# CONFIG_WIRELESS is not set
+# CONFIG_WLAN is not set
+# CONFIG_CFG80211 is not set
+# CONFIG_MAC80211 is not set
+# CONFIG_RFKILL is not set
+# CONFIG_BT is not set
+# CONFIG_CAN is not set
+# CONFIG_NFC is not set
+# CONFIG_NETDEVICES is not set
+# CONFIG_NET_SCHED is not set
+# CONFIG_BRIDGE is not set
+# CONFIG_VLAN_8021Q is not set
+# CONFIG_LLC2 is not set
+# CONFIG_ATALK is not set
+# CONFIG_ATM is not set
+# CONFIG_HAMRADIO is not set
+# CONFIG_IEEE802154 is not set
+# CONFIG_BATMAN_ADV is not set
+# CONFIG_MPLS is not set
+# CONFIG_NET_NSH is not set
+# CONFIG_QRTR is not set
+# CONFIG_NET_9P is not set
+# CONFIG_VSOCKETS is not set
+# CONFIG_INFINIBAND is not set
+#    Network-attached storage offload drivers (iSCSI/FCoE over Ethernet).
+#    Some of them "select NETDEVICES", which would pull Ethernet drivers
+#    (e1000/e1000e, netconsole) back in, so they are disabled explicitly.
+# CONFIG_SCSI_BNX2_ISCSI is not set
+# CONFIG_SCSI_BNX2X_FCOE is not set
+# CONFIG_BE2ISCSI is not set
+# CONFIG_SCSI_CXGB3_ISCSI is not set
+# CONFIG_SCSI_CXGB4_ISCSI is not set
+# CONFIG_SCSI_QLA_ISCSI is not set
+# CONFIG_SCSI_QEDI is not set
+# CONFIG_SCSI_QEDF is not set
+# CONFIG_ISCSI_TCP is not set
+# CONFIG_LIBFCOE is not set
+# CONFIG_FCOE is not set
+# CONFIG_ETHERNET is not set
+# CONFIG_NETCONSOLE is not set
+# CONFIG_USB_NET_DRIVERS is not set
+# CONFIG_NETFILTER is not set
+#
+# 1b) With modules off, every "=m" in ppc64_defconfig would become "=y".
+#     Switch off the larger subsystems nwipe does not need, including the
+#     KUnit self-tests (which would otherwise run at every boot).
+# CONFIG_KUNIT is not set
+# CONFIG_RUNTIME_TESTING_MENU is not set
+# CONFIG_LOCK_TORTURE_TEST is not set
+# CONFIG_TORTURE_TEST is not set
+# CONFIG_BACKTRACE_SELF_TEST is not set
+# CONFIG_SOUND is not set
+# CONFIG_MEDIA_SUPPORT is not set
+# CONFIG_KVM is not set
+# CONFIG_VIRTUALIZATION is not set
+# CONFIG_DRM_AMDGPU is not set
+# CONFIG_DRM_RADEON is not set
+# CONFIG_DRM_NOUVEAU is not set
+# CONFIG_BTRFS_FS is not set
+# CONFIG_XFS_FS is not set
+# CONFIG_EXT4_FS is not set
+# CONFIG_UDF_FS is not set
+# CONFIG_CRAMFS is not set
+# CONFIG_SQUASHFS is not set
+# CONFIG_HFS_FS is not set
+# CONFIG_HFSPLUS_FS is not set
+# CONFIG_MD is not set
+#
+# 2) Disk drivers built in (not modules).
+#    SCSI disk + SCSI generic (for hdparm/smartctl/sg3_utils)
+CONFIG_SCSI=y
+CONFIG_BLK_DEV_SD=y
+CONFIG_CHR_DEV_SG=y
+#    SATA (AHCI) and NVMe
+CONFIG_ATA=y
+CONFIG_SATA_AHCI=y
+CONFIG_BLK_DEV_NVME=y
+#    IBM PowerVM: virtual SCSI (disks served by the VIOS) and virtual
+#    Fibre Channel (NPIV LUNs)
+CONFIG_SCSI_IBMVSCSI=y
+CONFIG_SCSI_IBMVFC=y
+#    SAS/RAID adapters common in Power and OpenPOWER servers:
+#    IBM Power RAID (ipr), Broadcom/LSI SAS HBAs (mpt3sas), MegaRAID SAS
+CONFIG_SCSI_LOWLEVEL=y
+CONFIG_SCSI_IPR=y
+CONFIG_SCSI_MPT3SAS=y
+CONFIG_MEGARAID_SAS=y
+#    KVM/QEMU guests (virtio disks)
+CONFIG_VIRTIO_MENU=y
+CONFIG_VIRTIO_PCI=y
+CONFIG_VIRTIO_BLK=y
+CONFIG_SCSI_VIRTIO=y
+#    USB host controllers + mass storage (incl. UAS) for the boot/receipt
+#    stick, and USB keyboards for a local console
+CONFIG_USB_SUPPORT=y
+CONFIG_USB=y
+CONFIG_USB_PCI=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_XHCI_PCI=y
+CONFIG_USB_XHCI_PCI_RENESAS=y
+CONFIG_USB_EHCI_HCD=y
+CONFIG_USB_EHCI_PCI=y
+CONFIG_USB_OHCI_HCD=y
+CONFIG_USB_OHCI_HCD_PCI=y
+CONFIG_USB_STORAGE=y
+CONFIG_USB_UAS=y
+CONFIG_HID=y
+CONFIG_HID_GENERIC=y
+CONFIG_USB_HID=y
+#
+# 3) Filesystems for copying wipe receipts to a USB stick.
+CONFIG_VFAT_FS=y
+CONFIG_EXFAT_FS=y
+CONFIG_FUSE_FS=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_ISO8859_1=y
+CONFIG_NLS_UTF8=y
+#
+# 4) Consoles: hvc0 (PowerVM/HMC virtual terminal; OPAL console = BMC
+#    serial-over-LAN on bare metal) plus a local screen on machines with
+#    graphics (ASPEED BMC VGA on OpenPOWER boards, Open Firmware framebuffer).
+CONFIG_HVC_CONSOLE=y
+CONFIG_HVC_OPAL=y
+CONFIG_VT=y
+CONFIG_VT_CONSOLE=y
+CONFIG_DRM=y
+CONFIG_DRM_AST=y
+CONFIG_FB=y
+CONFIG_FB_OF=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+#
+# 4b) nwipe's AES-256-CTR PRNG uses the kernel crypto API through an
+#     AF_ALG socket ("ctr(aes)"); without this it reports
+#     "aes_ctr_prng_init() failed" and falls back to another PRNG.
+CONFIG_CRYPTO_USER_API_SKCIPHER=y
+CONFIG_CRYPTO_CTR=y
+CONFIG_CRYPTO_AES=y
+#
+# 5) Run from RAM: the Buildroot initramfs is embedded in vmlinux.
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y

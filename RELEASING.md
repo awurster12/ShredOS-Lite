@@ -31,7 +31,7 @@ Do **not** commit generated files such as:
 
 ## GitHub Releases contents
 
-Use GitHub Releases for packaged artifacts. The current source builds **four images**, so a full release contains:
+Use GitHub Releases for packaged artifacts. The current source builds **five images**, so a full release contains:
 
 | Asset | Built by |
 |---|---|
@@ -39,7 +39,8 @@ Use GitHub Releases for packaged artifacts. The current source builds **four ima
 | `ShredOS-Lite-<version>-x86_64-bios.img` | `pc_x86_64_bios_defconfig` |
 | `ShredOS-Lite-<version>-aarch64-efi.img` | `pc_aarch64_efi_defconfig` |
 | `ShredOS-Lite-<version>-rpi4-64.img` | `raspberrypi4_64_nwipe_defconfig` |
-| `SHA256SUMS` | one checksum line per image above |
+| `ShredOS-Lite-<version>-ppc64le.iso` | `ppc64le_nwipe_defconfig` (hybrid ISO: virtual optical or USB stick; untested on real hardware) |
+| `SHA256SUMS` | one checksum line per image (and the ppc64le ISO) above |
 | `ShredOS-Lite-<version>.tar.gz` | source archive (Buildroot tree plus `shredos-lite-external/`) |
 
 You can leave out any target you have not built or tested. Just say so in the release notes.
@@ -89,8 +90,10 @@ for t in x86_64-efi x86_64-bios aarch64-efi rpi4-64; do
   img=$(ls output/$t/images/release/*.img 2>/dev/null) || { echo "skipping $t (not built)"; continue; }
   cp "$img" ~/src/release-artifacts/ShredOS-Lite-$VER-$t.img
 done
+# IBM Power (ppc64le) produces an .iso instead of an .img
+iso=$(ls output/ppc64le/images/release/*.iso 2>/dev/null) && cp "$iso" ~/src/release-artifacts/ShredOS-Lite-$VER-ppc64le.iso || echo "skipping ppc64le (not built)"
 cd ~/src/release-artifacts
-sha256sum ShredOS-Lite-$VER-*.img > SHA256SUMS
+sha256sum ShredOS-Lite-$VER-*.img ShredOS-Lite-$VER-*.iso 2>/dev/null > SHA256SUMS
 cat SHA256SUMS
 ```
 
@@ -157,6 +160,7 @@ If your repo branch is not `main`, replace it with the correct branch name.
 6. Upload these assets:
    - `ShredOS-Lite-<version>.tar.gz`
    - every `ShredOS-Lite-<version>-<target>.img` you built
+   - `ShredOS-Lite-<version>-ppc64le.iso`, if you built it
    - `SHA256SUMS`
 7. Publish the release.
 
@@ -168,12 +172,13 @@ If `gh` is installed and authenticated:
 gh release create $VER \
   ~/src/ShredOS-Lite-$VER.tar.gz \
   ~/src/release-artifacts/ShredOS-Lite-$VER-*.img \
+  ~/src/release-artifacts/ShredOS-Lite-$VER-*.iso \
   ~/src/release-artifacts/SHA256SUMS \
   --title "ShredOS-Lite $VER" \
   --notes "Buildroot 2026.08.2, nwipe v0.43. No networking; SATA/NVMe/USB storage and FAT32/exFAT built into the kernel. Images: x86_64 UEFI, x86_64 BIOS, AArch64 UEFI, Raspberry Pi 4."
 ```
 
-Edit the `--notes` text to list only the targets you are actually releasing, and to say which ones were tested on real hardware.
+Edit the `--notes` text to list only the targets you are actually releasing, and to say which ones were tested on real hardware. If you did not build the ppc64le ISO, drop the `*.iso` line, because `gh` fails on a file that does not exist.
 
 ## Suggested `.gitignore`
 
@@ -222,6 +227,6 @@ Confirm that:
 ## Recommended release naming
 
 - tag: `v1.0.x` (your version)
-- image assets: `ShredOS-Lite-v1.0.x-<target>.img`, where `<target>` is `x86_64-efi`, `x86_64-bios`, `aarch64-efi` or `rpi4-64`
+- image assets: `ShredOS-Lite-v1.0.x-<target>.img`, where `<target>` is `x86_64-efi`, `x86_64-bios`, `aarch64-efi` or `rpi4-64`, plus `ShredOS-Lite-v1.0.x-ppc64le.iso` for IBM Power
 - checksum asset: `SHA256SUMS`
 - source asset: `ShredOS-Lite-v1.0.x.tar.gz`

@@ -12,7 +12,9 @@ REL="$BINARIES_DIR/release"
 [ -f "$BINARIES_DIR/$IMG" ] || { echo "finalize-artifacts: $BINARIES_DIR/$IMG not found" >&2; exit 1; }
 
 NWIPE_VER=$(sed -n 's/^NWIPE_VERSION *= *//p' "$BR2_EXTERNAL_SHREDOS_LITE_PATH/package/nwipe/nwipe.mk")
-OUT="ShredOS-Lite-${NAME}-nwipe-${NWIPE_VER:-unknown}.img"
+# Keep the input's extension: .img (disk images) or .iso (ppc64le hybrid ISO).
+EXT="${IMG##*.}"
+OUT="ShredOS-Lite-${NAME}-nwipe-${NWIPE_VER:-unknown}.${EXT}"
 
 rm -rf "$REL"
 mkdir -p "$REL"

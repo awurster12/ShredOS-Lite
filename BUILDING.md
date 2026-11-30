@@ -8,7 +8,8 @@ The current recommended base is **Buildroot 2026.08.2** (latest stable release; 
 > pinned Linux 6.1.24 kernel does not build with it (`cannot use keyword 'false' as enumeration
 > constant`). The x86_64 (BIOS/UEFI) and AArch64 defconfigs therefore set `BR2_GCC_VERSION_14_X=y`
 > (GCC 14.4.0). The Raspberry Pi 4 defconfig uses an external Bootlin toolchain and kernel 6.12, so it
-> is unaffected. This only concerns the cross-compiler Buildroot builds; your host compiler does not matter.
+> is unaffected. The IBM Power (ppc64le) defconfig uses kernel 6.18.7, which builds with the default
+> GCC 15, so it is not pinned. This only concerns the cross-compiler Buildroot builds; your host compiler does not matter.
 
 ## Overview
 
@@ -40,13 +41,16 @@ shredos-lite-external/
 │   ├── common/                (finalize-artifacts.sh, linux-arm64-nwipe.fragment, busybox-no-network.fragment)
 │   ├── shredos-lite/          (x86_64: linux.config, GRUB, genimage)
 │   ├── shredos-lite-aarch64/
+│   ├── shredos-lite-ppc64le/  (IBM Power: linux.fragment, GRUB, hybrid ISO)
 │   └── shredos-lite-rpi4-64/
 ├── configs/
 │   ├── pc_x86_64_bios_defconfig
 │   ├── pc_x86_64_efi_defconfig
 │   ├── pc_aarch64_efi_defconfig
+│   ├── ppc64le_nwipe_defconfig
 │   └── raspberrypi4_64_nwipe_defconfig
 └── package/
+    ├── grub2-ieee1275/        (GRUB for PowerPC Open Firmware, used by ppc64le)
     └── nwipe/
 ```
 
@@ -124,6 +128,102 @@ make O=output/rpi4-64 olddefconfig
 make O=output/rpi4-64
 ```
 
+### IBM Power (ppc64le) build
+
+> **Untested on real hardware.** This target was built and boot-tested only in QEMU's
+> `pseries` machine (an emulated PowerVM-style guest). It has not been run on a real PowerVM LPAR,
+> through a VIOS, or on bare-metal OpenPOWER/Petitboot. Test it on a machine you can afford to
+> experiment with before relying on it.
+
+```bash
+make O=output/ppc64le BR2_EXTERNAL=../shredos-lite-external ppc64le_nwipe_defconfig
+make O=output/ppc64le olddefconfig
+make O=output/ppc64le
+```
+
+This target builds its own ppc64le cross-compiler (GCC 15), so the first build takes noticeably
+longer than the x86_64 ones. It runs on **POWER8 or newer** (little-endian), both as a PowerVM or
+KVM guest (`pseries`) and on bare-metal OpenPOWER/OPAL machines (`powernv`).
+
+Two extra downloads happen automatically:
+
+- `package/grub2-ieee1275/` builds GRUB 2.14 for PowerPC Open Firmware. Buildroot's own `grub2`
+  package has no PowerPC support.
+- GRUB's firmware code is always **32-bit big-endian**, which Buildroot's ppc64le compiler cannot
+  produce (`'-m32' not supported in this configuration`). The package therefore also downloads the
+  prebuilt Bootlin `powerpc-e300c3--glibc--stable-2025.08-1` cross-compiler (about 80 MB,
+  sha256-checked) and uses it **only** to compile GRUB. Nothing from it goes into the image.
+
+The result is a **hybrid ISO**, `ShredOS-Lite-ppc64le-nwipe-v0.43.iso`:
+
+- an ISO 9660 filesystem with `/ppc/bootinfo.txt`, GRUB (`/boot/grub/powerpc.elf`),
+  `/boot/grub/grub.cfg` and the kernel (`/boot/vmlinux`, with the root filesystem built in);
+- an MBR partition table with a **PReP boot partition** (type `0x41`) that holds the same GRUB, so
+  firmware can boot the file after it is written raw to a USB stick or disk.
+
+The kernel starts with `console=tty0 console=hvc0`. A root shell opens on `hvc0` (the HMC or
+PowerVM virtual terminal, or the BMC serial-over-LAN console on OpenPOWER) and on `tty1` (the local
+screen, if there is one). As on the other images, nwipe is started by typing `nwipe`.
+
+#### Booting on PowerVM (LPAR) from virtual optical media
+
+1. Copy the ISO to the VIOS and add it to the virtual media repository (as `padmin`):
+   ```bash
+   mkrep -sp rootvg -size 2G             # only if no repository exists yet
+   mkvopt -name shredos-lite -file ShredOS-Lite-ppc64le-nwipe-v0.43.iso -ro
+   mkvdev -fbo -vadapter vhostN          # creates a virtual optical device, e.g. vtopt0
+   loadopt -disk shredos-lite -vtd vtopt0
+   ```
+2. On the HMC, activate the LPAR into **SMS**, choose *Select Boot Options* → *Install/Boot Device*
+   → *CD/DVD*, and pick the virtual optical device.
+3. Open the LPAR's virtual terminal. GRUB shows the **NWipe** entry and boots it after 2 seconds.
+4. When the `#` prompt appears, the system runs from RAM and the virtual optical media can be
+   unloaded (`unloadopt -vtd vtopt0`).
+
+> **PowerVM caveat:** an LPAR normally sees only the **virtual disks** the VIOS gives it (vSCSI
+> LUNs, logical volumes or NPIV Fibre Channel LUNs), not the physical drives. Wiping inside the LPAR
+> erases those virtual disks. It does not securely erase the underlying physical drives, and ATA/NVMe
+> sanitize commands generally do not reach them. To wipe the physical drives, do it from the VIOS
+> side, give the LPAR a dedicated physical SAS/NVMe adapter, or boot the machine bare metal.
+
+#### Booting bare-metal OpenPOWER / OPAL (Petitboot) from a USB stick
+
+1. Write the ISO to a USB stick, the same way as the other images:
+   ```bash
+   sudo dd if=ShredOS-Lite-ppc64le-nwipe-v0.43.iso of=/dev/sdX bs=4M conv=fsync status=progress
+   ```
+2. Plug it into the machine and power on. Petitboot scans the stick, reads `/boot/grub/grub.cfg`
+   from the ISO filesystem and lists an **NWipe** entry. Select it (Petitboot then boots the kernel
+   directly, without GRUB).
+3. Use the BMC console (`hvc0`) or a local screen and keyboard.
+
+#### Known messages at boot (harmless)
+
+GRUB prints `couldn't examine /ibm,secure-boot property` and, when booted from CD,
+`invalid partition number` before showing its menu. Both are warnings from GRUB's Open Firmware
+code; booting continues normally. nwipe prints `Install dmidecode!` because there is no SMBIOS on
+PowerPC; its system report PDF therefore has an empty host UUID/serial field (the machine serial from
+the device tree is still used as the customer contact name, as on the other images).
+
+#### Testing in QEMU
+
+On a Debian/Ubuntu host (`sudo apt-get install qemu-system-ppc`), boot the ISO as a CD with a
+scratch NVMe disk to wipe:
+
+```bash
+qemu-img create -f raw scratch.img 64M
+qemu-system-ppc64 -M pseries -cpu POWER8 -m 2048 -smp 2 -nographic \
+  -drive if=none,id=cd,file=ShredOS-Lite-ppc64le-nwipe-v0.43.iso,format=raw,readonly=on \
+  -device spapr-vscsi,id=scsi0 -device scsi-cd,drive=cd,bus=scsi0.0 \
+  -drive if=none,id=nv,file=scratch.img,format=raw -device nvme,drive=nv,serial=SCRATCH1 \
+  -boot d
+```
+
+To test it as a USB stick instead, replace the two CD lines with
+`-drive if=none,id=usb,file=ShredOS-Lite-ppc64le-nwipe-v0.43.iso,format=raw -device qemu-xhci -device usb-storage,drive=usb`
+and use `-boot c`. QEMU's `pseries` firmware (SLOF) is not PowerVM firmware and not Petitboot, so a
+QEMU boot does not prove the image boots on real IBM hardware.
+
 `BR2_EXTERNAL` only needs to be given once per output directory; it is remembered there.
 To share downloaded sources between targets, export `BR2_DL_DIR=~/src/dl` before building.
 
@@ -132,10 +232,10 @@ To share downloaded sources between targets, export `BR2_DL_DIR=~/src/dl` before
 ShredOS-Lite only carries what is needed to run nwipe and to save wipe
 receipts to a USB stick:
 
-- **Runs from RAM on every target.** All four defconfigs use
+- **Runs from RAM on every target.** All five defconfigs use
   `BR2_TARGET_ROOTFS_INITRAMFS=y`: the root filesystem is packed into the
   kernel image, and the boot media holds only a FAT boot partition (GRUB or
-  the Pi firmware, plus the kernel). After the `#` prompt appears, the boot
+  the Pi firmware, plus the kernel; an ISO with GRUB and the kernel on ppc64le). After the `#` prompt appears, the boot
   stick / SD card can be removed and used to boot the next machine. Files
   written at runtime (nwipe PDFs, `/etc/nwipe`) live in RAM: copy receipts to
   a USB stick before power-off.
@@ -147,13 +247,25 @@ receipts to a USB stick:
   NVMe, SCSI disk + SCSI generic (for hdparm/smartctl/sg3_utils), USB mass
   storage + UAS.
 - **USB receipt filesystems built in:** FAT/FAT32 (vfat), exFAT, plus NTFS via
-  ntfs-3g (FUSE) on the x86_64 and AArch64 PC images.
+  ntfs-3g (FUSE) on the x86_64, AArch64 PC and ppc64le images.
 
 x86_64 uses the full custom kernel config `board/shredos-lite/linux.config`.
 AArch64 and the Raspberry Pi 4 start from the upstream defconfig and apply
 `board/common/linux-arm64-nwipe.fragment`, which switches networking off and
 forces the disk/USB/filesystem drivers to built-in. On the Pi 4, `config.txt`
 also turns the Wi-Fi and Bluetooth radios off (`disable-wifi`, `disable-bt`).
+IBM Power (ppc64le) starts from the upstream `ppc64le_defconfig` and applies
+`board/shredos-lite-ppc64le/linux.fragment`. That fragment turns networking off
+(including InfiniBand and the IBM virtual NICs) and loadable modules off, and builds in:
+
+- the IBM PowerVM virtual SCSI and virtual Fibre Channel drivers (`ibmvscsi`, `ibmvfc`);
+- the `ipr`, `mpt3sas` and `megaraid_sas` SAS/RAID drivers;
+- virtio disks for KVM guests;
+- the `hvc0` console.
+
+The ppc64le boot media is an ISO instead of a FAT partition. There is no `dmidecode` on ppc64le,
+because PowerPC has no SMBIOS; the machine serial for the nwipe report is read from
+`/proc/device-tree/system-id` (or `serial-number`) instead.
 
 ### Verbose single-job build
 
@@ -173,14 +285,17 @@ buildroot-2026.08.2/output/x86_64-efi/images/release/ShredOS-Lite-x86_64-efi-nwi
 buildroot-2026.08.2/output/x86_64-bios/images/release/ShredOS-Lite-x86_64-bios-nwipe-v0.43.img
 buildroot-2026.08.2/output/aarch64-efi/images/release/ShredOS-Lite-aarch64-efi-nwipe-v0.43.img
 buildroot-2026.08.2/output/rpi4-64/images/release/ShredOS-Lite-rpi4-64-nwipe-v0.43.img
+buildroot-2026.08.2/output/ppc64le/images/release/ShredOS-Lite-ppc64le-nwipe-v0.43.iso
 ```
 
-The `release/*.img` file is a hard link to `disk.img` (`sdcard.img` on the Pi 4),
-so it takes no extra space. List them with:
+The `release/*.img` file is a hard link to `disk.img` (`sdcard.img` on the Pi 4;
+`disk.iso` and a `.iso` name for ppc64le), so it takes no extra space. List them with:
 
 ```bash
 ls -l ~/src/buildroot-2026.08.2/output/*/images/release/
 ```
+
+The ppc64le kernel and its embedded root filesystem are also in `output/ppc64le/images/vmlinux`.
 
 ### Testing in QEMU (x86_64)
 

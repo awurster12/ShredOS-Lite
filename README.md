@@ -26,9 +26,9 @@ If you are working with **v1.0.2 or older**, see [README_LEGACY.md](../../blob/a
 |---|---|
 | **nwipe** | v0.43 (adds NVMe/SATA hardware sanitize; uses `libnvme`) |
 | **Buildroot base** | 2026.08.2 (latest stable release) |
-| **Linux kernel** | 6.1.24 (x86_64, AArch64), Raspberry Pi kernel 6.12 (Pi 4) |
+| **Linux kernel** | 6.1.24 (x86_64, AArch64), Raspberry Pi kernel 6.12 (Pi 4), 6.18.7 (ppc64le) |
 
-Four images can be built, each in its own output directory:
+Five images can be built, each in its own output directory:
 
 | Target | Image file | Use it on |
 |---|---|---|
@@ -36,6 +36,7 @@ Four images can be built, each in its own output directory:
 | x86_64 BIOS | `ShredOS-Lite-x86_64-bios-nwipe-v0.43.img` | Older PCs or legacy/CSM boot |
 | AArch64 UEFI | `ShredOS-Lite-aarch64-efi-nwipe-v0.43.img` | Generic 64-bit ARM machines with UEFI |
 | Raspberry Pi 4 | `ShredOS-Lite-rpi4-64-nwipe-v0.43.img` | Raspberry Pi 4 / 400 / CM4 (written to a micro-SD card) |
+| IBM Power (ppc64le) | `ShredOS-Lite-ppc64le-nwipe-v0.43.iso` | IBM POWER8 or newer: PowerVM LPARs (virtual optical via the VIOS) and bare-metal OpenPOWER/OPAL machines (USB stick, Petitboot). **New and untested on real hardware**; see [BUILDING.md](BUILDING.md#ibm-power-ppc64le-build) |
 
 Each image comes with a `SHA256SUMS` file for checking the download.
 
@@ -43,11 +44,12 @@ Each image comes with a `SHA256SUMS` file for checking the download.
 
 ShredOS-Lite carries only what is needed to run nwipe and to save wipe receipts to a USB stick:
 
-- **Runs entirely from RAM** on all four images. The boot stick holds only the boot loader and the kernel, with the root filesystem built into the kernel (an initramfs). Nothing is read from the stick after boot.
+- **Runs entirely from RAM** on every image. The boot stick holds only the boot loader and the kernel, with the root filesystem built into the kernel (an initramfs). Nothing is read from the stick after boot.
 - **No networking at all.** There are no Ethernet, Wi-Fi or Bluetooth drivers, no IP stack, no network firmware and no network commands. On the Raspberry Pi 4, the Wi-Fi and Bluetooth radios are also switched off in the firmware configuration.
 - **Disk drivers are built into the kernel:** SATA (AHCI), NVMe, SCSI disks, and USB mass storage (including UAS).
 - **Receipt storage:** USB sticks formatted **FAT32** or **exFAT** can be mounted to copy nwipe's PDF reports. NTFS support (ntfs-3g) is included on the x86_64 and AArch64 PC images.
-- **Disk tools** for checking drives before or after a wipe: `smartctl`, `hdparm`, `nvme`, `dmidecode` (on all four images).
+- **Disk tools** for checking drives before or after a wipe: `smartctl`, `hdparm`, `nvme`, `dmidecode` (on the four x86_64 and ARM images).
+- **IBM Power (ppc64le) image:** also runs from RAM with no networking. It adds the IBM PowerVM virtual SCSI/Fibre Channel drivers and the `ipr`, `mpt3sas` and `megaraid_sas` SAS/RAID drivers, includes NTFS support, and has no `dmidecode` (PowerPC has no SMBIOS; the machine serial is read from the device tree instead). On a PowerVM LPAR, nwipe sees only the virtual disks the VIOS gives that partition.
 
 ## Using an image
 

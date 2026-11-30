@@ -1,1 +1,2 @@
 source "$BR2_EXTERNAL_SHREDOS_LITE_PATH/package/nwipe/Config.in"
+source "$BR2_EXTERNAL_SHREDOS_LITE_PATH/package/grub2-ieee1275/Config.in"

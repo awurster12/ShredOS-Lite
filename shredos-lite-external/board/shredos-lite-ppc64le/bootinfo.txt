@@ -1,0 +1,5 @@
+<chrp-boot>
+<description>ShredOS-Lite (nwipe) ppc64le</description>
+<os-name>ShredOS-Lite</os-name>
+<boot-script>boot &device;:\boot\grub\powerpc.elf</boot-script>
+</chrp-boot>

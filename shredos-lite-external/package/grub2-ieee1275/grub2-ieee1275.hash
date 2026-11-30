@@ -1,0 +1,8 @@
+# Locally calculated after checking signature
+# https://ftp.gnu.org/gnu/grub/grub-2.14.tar.xz.sig
+sha256  bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43  grub-2.14.tar.xz
+# Locally computed:
+sha256  8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903  COPYING
+# From https://toolchains.bootlin.com/downloads/releases/toolchains/powerpc-e300c3/tarballs/powerpc-e300c3--glibc--stable-2025.08-1.sha256
+# (same value as Buildroot 2026.08.2 toolchain-external-bootlin.hash)
+sha256  581d0441a31bff4f3a0996b824afb3fe35c6c32f543765b28a6b63a5684fc116  powerpc-e300c3--glibc--stable-2025.08-1.tar.xz
