@@ -93,7 +93,8 @@ done
 # IBM Power (ppc64le) produces an .iso instead of an .img
 iso=$(ls output/ppc64le/images/release/*.iso 2>/dev/null) && cp "$iso" ~/src/release-artifacts/ShredOS-Lite-$VER-ppc64le.iso || echo "skipping ppc64le (not built)"
 cd ~/src/release-artifacts
-sha256sum ShredOS-Lite-$VER-*.img ShredOS-Lite-$VER-*.iso 2>/dev/null > SHA256SUMS
+# SHA256SUMS format: <filename> <SHA256SUM> (file name first, one space)
+sha256sum ShredOS-Lite-$VER-*.img ShredOS-Lite-$VER-*.iso 2>/dev/null | awk '{print $2, $1}' > SHA256SUMS
 cat SHA256SUMS
 ```
 
@@ -221,7 +222,7 @@ Confirm that:
 - only source and docs are staged for commit
 - no `output/`, `dl/`, or `.config` files are present
 - the images are stored separately as release assets, together with `SHA256SUMS`
-- `sha256sum -c SHA256SUMS` passes in `~/src/release-artifacts/`
+- the checksums verify in `~/src/release-artifacts/`. Because `SHA256SUMS` lists the file name first, swap the columns before checking: `awk '{print $2"  "$1}' SHA256SUMS | sha256sum -c`
 - your release archive contains both `buildroot-2026.08.2/` and `shredos-lite-external/`
 
 ## Recommended release naming
