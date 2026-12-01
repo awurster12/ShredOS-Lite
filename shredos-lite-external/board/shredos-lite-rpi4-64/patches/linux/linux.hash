@@ -1,3 +1,3 @@
 # Locally computed (BR2_DOWNLOAD_FORCE_CHECK_HASHES=y requires a hash for the
 # custom Raspberry Pi kernel tarball)
-sha256  7c31df8061aae748a6e72417bfe743a54198fb5bdc96e229ecc605dc621d32ef  linux-21b410140c47ffab5668399f6f143c7d7b935c8b.tar.gz
+sha256  2f33418d3bb302e770a3d1b9863e3ba2367b2e9303e21fdf08eb6b978465d497  linux-16ae2649dcfadf9d81445b1177a3191efa3cb82e.tar.gz
