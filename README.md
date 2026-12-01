@@ -26,7 +26,7 @@ If you are working with **v1.0.2 or older**, see [README_LEGACY.md](../../blob/a
 |---|---|
 | **nwipe** | v0.43 (adds NVMe/SATA hardware sanitize; uses `libnvme`) |
 | **Buildroot base** | 2026.08.2 (latest stable release) |
-| **Linux kernel** | 6.1.24 (x86_64, AArch64), Raspberry Pi kernel 6.12 (Pi 4), 6.18.7 (ppc64le, PowerMac) |
+| **Linux kernel** | 6.18.66 LTS (x86_64, AArch64, ppc64le, PowerMac), Raspberry Pi kernel 6.18 (Pi 4) |
 
 Seven images can be built, each in its own output directory:
 

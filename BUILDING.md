@@ -4,12 +4,12 @@ This document covers building **ShredOS-Lite** with the current Buildroot-based 
 
 The current recommended base is **Buildroot 2026.08.2** (latest stable release; it ships `libnvme` 1.16.2). ShredOS-Lite packages **nwipe v0.43** (which adds NVMe/SATA hardware sanitize and therefore requires `libnvme`).
 
-> **Target compiler note:** Buildroot 2026.08.2 defaults to GCC 15, which compiles C as C23. The
-> pinned Linux 6.1.24 kernel does not build with it (`cannot use keyword 'false' as enumeration
-> constant`). The x86_64 (BIOS/UEFI) and AArch64 defconfigs therefore set `BR2_GCC_VERSION_14_X=y`
-> (GCC 14.4.0). The Raspberry Pi 4 defconfig uses an external Bootlin toolchain and kernel 6.12, so it
-> is unaffected. The IBM Power (ppc64le) and Apple PowerMac (G3/G4 and G5) defconfigs use kernel
-> 6.18.7, which builds with the default GCC 15, so they are not pinned. This only concerns the cross-compiler Buildroot builds; your host compiler does not matter.
+> **Target compiler note:** Buildroot 2026.08.2 defaults to GCC 15, which compiles C as C23. All
+> mainline-kernel targets (x86_64 BIOS/UEFI, AArch64, IBM Power ppc64le and Apple PowerMac G3/G4 and
+> G5) use the Linux 6.18.66 long-term kernel, which builds with the default GCC 15, so no compiler is
+> pinned. (Earlier releases pinned GCC 14 because kernel 6.1.24 failed with `cannot use keyword
+> 'false' as enumeration constant`.) The Raspberry Pi 4 defconfig uses an external Bootlin toolchain
+> and the Raspberry Pi kernel 6.18 (`rpi-6.18.y`). This only concerns the cross-compiler Buildroot builds; your host compiler does not matter.
 
 ## Overview
 
@@ -486,7 +486,7 @@ Use `distclean` only if you intentionally want to reset the Buildroot configurat
 
 On the **legacy Buildroot 2025.11 tree**, native Arch builds could fail in `host-m4-1.4.20` when using Arch's default GCC 15 toolchain. That release series is EOL; use the current stable **2026.08.x** series.
 
-For the **current Buildroot 2026.08.2 workflow**, start by building with Arch's normal compiler. (The GCC 14 pin in the defconfigs, described at the top of this document, applies to the *target* cross-compiler that Buildroot builds itself, not to your host compiler.)
+For the **current Buildroot 2026.08.2 workflow**, start by building with Arch's normal compiler. (The target compiler note at the top of this document concerns the *target* cross-compiler that Buildroot builds itself, not your host compiler.)
 
 If you hit a host-compiler regression on Arch and need a fallback, install `gcc14` from AUR and build with explicit compiler overrides:
 
